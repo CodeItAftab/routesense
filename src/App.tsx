@@ -5,6 +5,8 @@ import {
   BarChart3,
   Bell,
   Box,
+  Cpu,
+  Layers,
   LogOut,
   Package,
   Settings,
@@ -13,16 +15,18 @@ import {
 import { api, WS_URL } from './api';
 import { clearSession, loadSession } from './auth';
 import { AlertsView } from './components/AlertsView';
+import { CratesView } from './components/CratesView';
 import { ExceptionsView } from './components/ExceptionsView';
 import { LabelInspectorModal } from './components/LabelInspectorModal';
 import { LoginView } from './components/LoginView';
+import { MachineView } from './components/MachineView';
 import { OverviewView } from './components/OverviewView';
 import { ParcelsView } from './components/ParcelsView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import type { AlertRecord, AuthSession, ParcelRecord, SettingsResponse, SummaryResponse } from './types';
 
-type Tab = 'overview' | 'parcels' | 'exceptions' | 'alerts' | 'reports' | 'settings';
+type Tab = 'overview' | 'crates' | 'parcels' | 'exceptions' | 'alerts' | 'machine' | 'reports' | 'settings';
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
@@ -194,6 +198,7 @@ export function App() {
       group: 'Station',
       items: [
         { id: 'overview', label: 'Live Station', icon: Activity },
+        { id: 'crates', label: 'Crate Ops', icon: Layers },
         { id: 'parcels', label: 'Parcels', icon: Package },
         { id: 'exceptions', label: 'Exceptions', icon: AlertTriangle, badge: openExcCount || undefined },
       ],
@@ -202,6 +207,7 @@ export function App() {
       group: 'Operations',
       items: [
         { id: 'alerts', label: 'Alerts', icon: ShieldAlert, badge: openAlertsCount || undefined },
+        { id: 'machine', label: 'Machine Health', icon: Cpu, managerOnly: true },
         { id: 'reports', label: 'Reports', icon: BarChart3, managerOnly: true },
       ],
     },
@@ -221,7 +227,7 @@ export function App() {
           </div>
           <div>
             <div className="text-sm font-semibold text-white tracking-tight">RouteSense v2</div>
-            <div className="text-[11px] text-slate-400">Free Tesseract + IoT</div>
+            <div className="text-[11px] text-slate-400">Free RapidOCR + IoT</div>
           </div>
         </div>
 
@@ -336,6 +342,7 @@ export function App() {
               cmdBusy={cmdBusy}
             />
           )}
+          {tab === 'crates' && <CratesView bins={summary?.bins || []} onEmptyBin={handleEmptyBin} />}
           {tab === 'parcels' && (
             <ParcelsView
               parcels={parcels}
@@ -347,6 +354,7 @@ export function App() {
           )}
           {tab === 'exceptions' && <ExceptionsView exceptions={exceptions} onResolve={handleResolveException} />}
           {tab === 'alerts' && <AlertsView alerts={alerts} onAck={handleAckAlert} />}
+          {tab === 'machine' && session.role === 'manager' && <MachineView station={summary?.station || null} />}
           {tab === 'reports' && session.role === 'manager' && <ReportsView parcels={parcels} />}
           {tab === 'settings' && session.role === 'manager' && (
             <SettingsView settings={settings} token={session.idToken} stationId={stationId} onRefresh={refreshSettings} />

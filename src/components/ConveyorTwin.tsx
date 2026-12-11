@@ -19,9 +19,13 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
   const targetX: Record<string, number> = { A: 300, B: 480, M: 660, X: 820 };
   const parcelX = latestParcel ? targetX[targetBin] ?? 300 : 140;
 
+  const ir = station.ir || {};
+  const sensorActive = (key: string, binMatch?: string) =>
+    Boolean((ir[key]?.level || 0) > 0 || (binMatch && latestParcel?.decided_bin === binMatch));
+
   return (
-    <div className="rounded-2xl bg-slate-950 text-white border border-slate-800 p-5 shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div className="rounded-2xl bg-slate-950 text-white border border-slate-800 p-5 shadow-sm overflow-hidden h-full flex flex-col justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2.5">
           <span
             className={`h-2.5 w-2.5 rounded-full ${
@@ -30,11 +34,11 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
           />
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Live Virtual Conveyor Twin</h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-[11px] text-slate-400">
               {station.estop
                 ? 'Emergency Stop Engaged'
                 : running
-                  ? `Belt Running • ${speedMps.toFixed(2)} m/s (${speedPct}%)`
+                  ? `Running • ${speedMps.toFixed(2)} m/s (${speedPct}%)`
                   : station.online
                     ? 'Belt Paused (Idle)'
                     : 'Station Offline — Waiting for ESP32 / Simulator'}
@@ -42,55 +46,42 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
-            <Gauge className="h-3.5 w-3.5 text-amber-400" />
-            <span className="text-slate-400">Speed</span>
-            <span className="font-mono-num font-semibold text-white">{speedMps.toFixed(2)} m/s</span>
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+            <Gauge className="h-3 w-3 text-amber-400" />
+            <span className="font-mono-num font-semibold">{speedMps.toFixed(2)} m/s</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
-            <Activity className="h-3.5 w-3.5 text-sky-400" />
-            <span className="text-slate-400">Latency</span>
-            <span className="font-mono-num font-semibold text-white">{meanDecisionMs} ms</span>
+          <div className="flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+            <Activity className="h-3 w-3 text-sky-400" />
+            <span className="font-mono-num font-semibold">{meanDecisionMs} ms</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
-            <Cpu className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="text-slate-400">Supply</span>
-            <span className="font-mono-num font-semibold text-white">
-              {station.supply_v ? `${Number(station.supply_v).toFixed(1)}V` : '12.0V'}
-            </span>
+          <div className="flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+            <Cpu className="h-3 w-3 text-emerald-400" />
+            <span className="font-mono-num font-semibold">{station.supply_v ? `${Number(station.supply_v).toFixed(1)}V` : '12.0V'}</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5">
-            <Wifi className="h-3.5 w-3.5 text-violet-400" />
-            <span className="font-mono-num font-semibold text-white">{station.wifi_rssi ?? -61} dBm</span>
+          <div className="flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 px-2 py-1">
+            <Wifi className="h-3 w-3 text-violet-400" />
+            <span className="font-mono-num font-semibold">{station.wifi_rssi ?? -61} dBm</span>
           </div>
         </div>
       </div>
 
-      {/* Animated SVG Conveyor Diagram */}
+      {/* Animated SVG Conveyor Diagram with All 4 IR Sensors */}
       <div className="w-full overflow-x-auto">
-        <svg viewBox="0 0 920 165" className="w-full min-w-[640px] h-40">
+        <svg viewBox="0 0 920 185" className="w-full min-w-[600px] h-44">
           {/* Conveyor Bed */}
-          <rect x="30" y="54" width="840" height="32" rx="16" fill="#1e293b" stroke="#334155" strokeWidth="2" />
+          <rect x="28" y="64" width="844" height="32" rx="16" fill="#1e293b" stroke="#334155" strokeWidth="2" />
           <line
-            x1="48"
-            y1="70"
-            x2="852"
-            y2="70"
+            x1="46"
+            y1="80"
+            x2="854"
+            y2="80"
             stroke={running ? '#38bdf8' : '#475569'}
             strokeWidth="2.5"
             strokeDasharray="12 8"
             className={running ? 'animate-belt' : ''}
             style={{ '--belt-duration': beltDuration } as CSSProperties}
           />
-
-          {/* IR1 Entry Sensor (0.0m) */}
-          <g transform="translate(65, 22)">
-            <rect x="-24" y="0" width="48" height="22" rx="6" fill="#0f172a" stroke="#334155" />
-            <circle cx="-13" cy="11" r="3.5" fill={running ? '#10b981' : '#64748b'} />
-            <text x="6" y="15" fontSize="10" fill="#e2e8f0" textAnchor="middle" fontWeight="600">IR1</text>
-            <text x="0" y="78" fontSize="9.5" fill="#94a3b8" textAnchor="middle">{distances.IR1}m</text>
-          </g>
 
           {/* Overhead Camera Vision Rig (0.3m) */}
           <g transform="translate(155, 10)">
@@ -99,13 +90,28 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
             <text x="0" y="23" fontSize="8.5" fill="#cbd5e1" textAnchor="middle">
               {latestParcel?.vision_method ? latestParcel.vision_method.toUpperCase() : 'QR + OCR'}
             </text>
-            <polygon points="-14,30 14,30 22,45 -22,45" fill="rgba(251,191,36,0.14)" />
-            <text x="0" y="90" fontSize="9.5" fill="#94a3b8" textAnchor="middle">{distances.CAMERA}m</text>
+            <polygon points="-14,30 14,30 24,54 -24,54" fill="rgba(251,191,36,0.14)" />
+            <text x="0" y="102" fontSize="9.5" fill="#94a3b8" textAnchor="middle">{distances.CAMERA}m</text>
           </g>
+
+          {/* All 4 Physical IR Sensors along the Belt */}
+          {[
+            { id: 'IR1', label: 'IR1 Entry', x: 64, active: running || sensorActive('ir1') },
+            { id: 'IR4A', label: 'IR4A', x: 300, active: sensorActive('ir4a', 'A') },
+            { id: 'IR4B', label: 'IR4B', x: 480, active: sensorActive('ir4b', 'B') },
+            { id: 'IR5', label: 'IR5 Catch', x: 740, active: sensorActive('ir5', 'M') || sensorActive('ir5', 'X') },
+          ].map((s) => (
+            <g key={s.id} transform={`translate(${s.x}, 32)`}>
+              <rect x="-28" y="0" width="56" height="22" rx="6" fill="#0f172a" stroke={s.active ? '#10b981' : '#334155'} />
+              <circle cx="-16" cy="11" r="3.5" fill={s.active ? '#10b981' : '#64748b'} />
+              <text x="7" y="15" fontSize="9.5" fill="#e2e8f0" textAnchor="middle" fontWeight="600">{s.label}</text>
+              <line x1="0" y1="22" x2="0" y2="34" stroke={s.active ? '#10b981' : '#475569'} strokeDasharray="3 2" />
+            </g>
+          ))}
 
           {/* Active Moving Parcel Box */}
           {latestParcel && (
-            <g transform={`translate(${parcelX}, 44)`} style={{ transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+            <g transform={`translate(${parcelX}, 54)`} style={{ transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
               <rect x="-18" y="0" width="36" height="26" rx="5" fill="#d97706" stroke="#fde68a" strokeWidth="1.5" />
               <text x="0" y="16" fontSize="10" fill="#fff" textAnchor="middle" fontWeight="700">
                 {latestParcel.pin ? latestParcel.pin.slice(-3) : 'PKG'}
@@ -122,7 +128,7 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
           ].map((b) => {
             const active = latestParcel?.decided_bin === b.id;
             return (
-              <g key={b.id} transform={`translate(${b.x}, 92)`}>
+              <g key={b.id} transform={`translate(${b.x}, 104)`}>
                 <line x1="0" y1="-6" x2="0" y2="10" stroke={active ? b.color : '#334155'} strokeWidth={active ? 3 : 1.5} />
                 <rect
                   x="-46"
@@ -134,12 +140,8 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
                   stroke={active ? b.color : '#334155'}
                   strokeWidth={active ? 2 : 1.2}
                 />
-                <text x="0" y="30" fontSize="12" fill="#f8fafc" textAnchor="middle" fontWeight="700">
-                  {b.label}
-                </text>
-                <text x="0" y="47" fontSize="10" fill="#94a3b8" textAnchor="middle">
-                  {b.dist}m from IR1
-                </text>
+                <text x="0" y="30" fontSize="12" fill="#f8fafc" textAnchor="middle" fontWeight="700">{b.label}</text>
+                <text x="0" y="47" fontSize="10" fill="#94a3b8" textAnchor="middle">{b.dist}m from IR1</text>
               </g>
             );
           })}

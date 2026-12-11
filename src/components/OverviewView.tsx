@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Eye, PackageCheck, Play, RotateCcw, ScanLine, Square, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Eye, Play, RotateCcw, ScanLine, Square, Trash2 } from 'lucide-react';
 import type { BinStatus, ParcelRecord, SummaryResponse, UserRole } from '../types';
 import { ConveyorTwin } from './ConveyorTwin';
 import { DashboardSkeleton } from './Skeleton';
@@ -28,13 +28,18 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
     (code) => bins.find((b) => b.bin === code) || { bin: code, count: 0, capacity: 25 }
   );
 
+  const totalVision = Math.max(kpis.parcels_today, 1);
+  const qrPct = Math.round((kpis.qr_count / totalVision) * 100);
+  const ocrPct = Math.round((kpis.ocr_count / totalVision) * 100);
+  const excPct = Math.max(0, 100 - qrPct - ocrPct);
+
   return (
     <div className="space-y-5">
-      {/* Manager Controls */}
+      {/* Header + Manager Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">Station Overview</h1>
-          <p className="text-xs text-slate-500">Real-time vision telemetry, crate capacity, and conveyor health</p>
+          <p className="text-xs text-slate-500">Live conveyor twin, camera capture feed, crate levels, and sortation outcomes</p>
         </div>
         {role === 'manager' && (
           <div className="flex items-center gap-2">
@@ -63,38 +68,110 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
         )}
       </div>
 
-      {/* Virtual Conveyor Machine Twin */}
-      <ConveyorTwin station={station} latestParcel={latest} meanDecisionMs={kpis.mean_decision_ms} />
+      {/* TOP ROW: Virtual Conveyor Twin (Left) + Live Camera Capture Feed (Top Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7">
+          <ConveyorTwin station={station} latestParcel={latest} meanDecisionMs={kpis.mean_decision_ms} />
+        </div>
 
-      {/* Crisp KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <ScanLine className="h-4 w-4 text-amber-500" /> Live Camera Capture
+            </div>
+            {latest && (
+              <button
+                onClick={() => onInspect(latest)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+              >
+                <Eye className="h-3.5 w-3.5" /> Inspect
+              </button>
+            )}
+          </div>
+
+          {latest ? (
+            <div className="space-y-2.5">
+              <div
+                onClick={() => onInspect(latest)}
+                className="cursor-pointer rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[16/9] flex items-center justify-center group"
+              >
+                {latest.image_url ? (
+                  <img
+                    src={latest.image_url}
+                    alt="Live parcel frame"
+                    className="w-full h-full object-cover group-hover:scale-[1.02] transition"
+                  />
+                ) : (
+                  <span className="text-xs text-slate-400">Waiting for next camera frame...</span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                  <div className="text-[11px] text-slate-400">Vision</div>
+                  <div className="font-semibold text-slate-900 uppercase">{latest.vision_method || 'pending'}</div>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                  <div className="text-[11px] text-slate-400">PIN</div>
+                  <div className="font-mono-num font-semibold text-slate-900">{latest.pin || '—'}</div>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                  <div className="text-[11px] text-slate-400">Crate</div>
+                  <div className={`font-semibold ${latest.decided_bin === 'X' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                    Crate {latest.decided_bin || '—'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 min-h-40 rounded-xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400 text-center p-4">
+              Run <code className="mx-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">py run.py</code> to see live captured parcel labels here
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* KPI Strip + Graphical Vision Split Bar */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Parcels Processed</div>
           <div className="font-mono-num text-2xl font-bold text-slate-900 mt-1">{kpis.parcels_today}</div>
-          <div className="text-[11px] text-slate-400 mt-1">QR {kpis.qr_count} • Tesseract OCR {kpis.ocr_count}</div>
+          <div className="text-[11px] text-slate-400 mt-1">Current shift</div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Sorting Accuracy</div>
           <div className="font-mono-num text-2xl font-bold text-emerald-600 mt-1">{kpis.sorted_correctly_pct}%</div>
-          <div className="text-[11px] text-slate-400 mt-1">Confirmed on target sensor</div>
+          <div className="text-[11px] text-slate-400 mt-1">Sensor confirmed</div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Open Exceptions</div>
           <div className={`font-mono-num text-2xl font-bold mt-1 ${kpis.open_exceptions > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
             {kpis.open_exceptions}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">Rolling rate {kpis.exception_rate_pct}%</div>
+          <div className="text-[11px] text-slate-400 mt-1">Rolling {kpis.exception_rate_pct}%</div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Active Alerts</div>
           <div className={`font-mono-num text-2xl font-bold mt-1 ${open_alerts.length > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
             {open_alerts.length}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">Avg decision {kpis.mean_decision_ms} ms</div>
+          <div className="text-[11px] text-slate-400 mt-1">Avg {kpis.mean_decision_ms} ms</div>
+        </div>
+        <div className="col-span-2 lg:col-span-1 rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between">
+          <div className="text-xs font-medium text-slate-500">Vision Split</div>
+          <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex my-2">
+            <div className="bg-emerald-500" style={{ width: `${qrPct}%` }} title={`QR ${qrPct}%`} />
+            <div className="bg-sky-500" style={{ width: `${ocrPct}%` }} title={`OCR ${ocrPct}%`} />
+            <div className="bg-rose-400" style={{ width: `${excPct}%` }} title={`Other ${excPct}%`} />
+          </div>
+          <div className="flex justify-between text-[11px] text-slate-500 font-mono-num">
+            <span>QR {qrPct}%</span>
+            <span>OCR {ocrPct}%</span>
+          </div>
         </div>
       </div>
 
-      {/* 4 Crate Cards with Proactive 80% Near-Full Warning & Optimistic Empty */}
+      {/* 4 Crate Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {orderedBins.map((b) => {
           const meta = CRATE_META[b.bin] || { title: `Crate ${b.bin}`, subtitle: '', accent: 'bg-slate-600' };
@@ -146,123 +223,57 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
         })}
       </div>
 
-      {/* Live Label Spotlight + Clean Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Live Label Vision Spotlight */}
-        <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-5 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <ScanLine className="h-4 w-4 text-amber-500" /> Live Label Spotlight
-              </div>
-              {latest && (
-                <button
-                  onClick={() => onInspect(latest)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                >
-                  <Eye className="h-3.5 w-3.5" /> Inspect
-                </button>
-              )}
-            </div>
-
-            {latest ? (
-              <div className="space-y-3">
-                <div
-                  onClick={() => onInspect(latest)}
-                  className="cursor-pointer rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[16/10] flex items-center justify-center group"
-                >
-                  {latest.image_url ? (
-                    <img
-                      src={latest.image_url}
-                      alt="Latest parcel"
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition"
-                    />
-                  ) : (
-                    <span className="text-xs text-slate-400">Waiting for next camera frame...</span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-                    <div className="text-slate-400">Read Via</div>
-                    <div className="font-semibold text-slate-900 uppercase mt-0.5">{latest.vision_method || 'pending'}</div>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-                    <div className="text-slate-400">PIN</div>
-                    <div className="font-mono-num font-semibold text-slate-900 mt-0.5">{latest.pin || '—'}</div>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
-                    <div className="text-slate-400">Routed</div>
-                    <div className={`font-semibold mt-0.5 ${latest.decided_bin === 'X' ? 'text-rose-600' : 'text-emerald-600'}`}>
-                      Crate {latest.decided_bin || '—'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700">
-                  {latest.matched_rule || `Reason: ${latest.reason_code || 'Processing'}`}
-                </div>
-              </div>
-            ) : (
-              <div className="h-52 rounded-xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
-                Start the simulator (`py run.py`) to inspect live parcel labels
-              </div>
-            )}
-          </div>
+      {/* Clean Recent Activity Feed */}
+      <div className="rounded-2xl bg-white border border-slate-200 p-5">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-slate-900">Recent Sortation Decisions</h3>
+          <span className="text-xs text-slate-400">Click any row to inspect captured label & OCR trace</span>
         </div>
 
-        {/* Clean Recent Activity Feed */}
-        <div className="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-slate-900">Recent Sortation Decisions</h3>
-            <span className="text-xs text-slate-400">Click any row to inspect photo & OCR</span>
-          </div>
-
-          <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-            {recent_parcels.length === 0 ? (
-              <div className="py-12 text-center text-xs text-slate-400">No parcels in current shift yet.</div>
-            ) : (
-              recent_parcels.slice(0, 12).map((p) => {
-                const isExc = p.decided_bin === 'X';
-                return (
-                  <button
-                    key={p.event_id}
-                    onClick={() => onInspect(p)}
-                    className="w-full py-2.5 px-2 hover:bg-slate-50 rounded-xl flex items-center justify-between gap-3 text-left transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                          isExc ? 'bg-rose-50 text-rose-600' : p.decided_bin === 'M' ? 'bg-violet-50 text-violet-600' : 'bg-emerald-50 text-emerald-600'
-                        }`}
-                      >
-                        {p.decided_bin || '—'}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 truncate font-mono-num">
-                          {p.awb || 'Unidentified'} • PIN {p.pin || '—'}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {(p.vision_method || 'pending').toUpperCase()} {p.ocr_confidence ? `(${Math.round(p.ocr_confidence * 100)}%)` : ''} • {p.reason_code || 'Processing'}
-                        </div>
+        <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+          {recent_parcels.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">No parcels in current shift yet.</div>
+          ) : (
+            recent_parcels.slice(0, 12).map((p) => {
+              const isExc = p.decided_bin === 'X';
+              return (
+                <button
+                  key={p.event_id}
+                  onClick={() => onInspect(p)}
+                  className="w-full py-2.5 px-2 hover:bg-slate-50 rounded-xl flex items-center justify-between gap-3 text-left transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                        isExc ? 'bg-rose-50 text-rose-600' : p.decided_bin === 'M' ? 'bg-violet-50 text-violet-600' : 'bg-emerald-50 text-emerald-600'
+                      }`}
+                    >
+                      {p.decided_bin || '—'}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 truncate font-mono-num">
+                        {p.awb || 'Unidentified'} • PIN {p.pin || '—'}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {(p.vision_method || 'pending').toUpperCase()} {p.ocr_confidence ? `(${Math.round(p.ocr_confidence * 100)}%)` : ''} • {p.reason_code || 'Processing'}
                       </div>
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono-num text-[11px] text-slate-400">
-                        {p.decision_ms ? `${p.decision_ms} ms` : ''}
-                      </span>
-                      {isExc ? (
-                        <AlertTriangle className="h-4 w-4 text-rose-500" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                      )}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono-num text-[11px] text-slate-400">
+                      {p.decision_ms ? `${p.decision_ms} ms` : ''}
+                    </span>
+                    {isExc ? (
+                      <AlertTriangle className="h-4 w-4 text-rose-500" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                    )}
+                  </div>
+                </button>
+              );
+            })
+          )}
         </div>
       </div>
     </div>
