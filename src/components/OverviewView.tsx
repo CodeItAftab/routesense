@@ -1,0 +1,270 @@
+import { AlertTriangle, CheckCircle2, Eye, PackageCheck, Play, RotateCcw, ScanLine, Square, Trash2 } from 'lucide-react';
+import type { BinStatus, ParcelRecord, SummaryResponse, UserRole } from '../types';
+import { ConveyorTwin } from './ConveyorTwin';
+import { DashboardSkeleton } from './Skeleton';
+
+interface Props {
+  summary: SummaryResponse | null;
+  role: UserRole;
+  onCmd: (action: 'start' | 'stop' | 'reset_counts') => void;
+  onEmptyBin: (bin: string) => void;
+  onInspect: (parcel: ParcelRecord) => void;
+  cmdBusy: boolean;
+}
+
+const CRATE_META: Record<string, { title: string; subtitle: string; accent: string }> = {
+  A: { title: 'Zone Crate A', subtitle: 'South-A Dispatch', accent: 'bg-emerald-500' },
+  B: { title: 'Zone Crate B', subtitle: 'East-B Dispatch', accent: 'bg-blue-500' },
+  M: { title: 'Manual Lane M', subtitle: 'Fragile Handling', accent: 'bg-violet-500' },
+  X: { title: 'Exception Crate X', subtitle: 'Review Required', accent: 'bg-rose-500' },
+};
+
+export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdBusy }: Props) {
+  if (!summary) return <DashboardSkeleton />;
+
+  const { station, bins, kpis, recent_parcels, open_alerts } = summary;
+  const latest = recent_parcels[0];
+  const orderedBins: BinStatus[] = ['A', 'B', 'M', 'X'].map(
+    (code) => bins.find((b) => b.bin === code) || { bin: code, count: 0, capacity: 25 }
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Manager Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Station Overview</h1>
+          <p className="text-xs text-slate-500">Real-time vision telemetry, crate capacity, and conveyor health</p>
+        </div>
+        {role === 'manager' && (
+          <div className="flex items-center gap-2">
+            <button
+              disabled={cmdBusy}
+              onClick={() => onCmd('start')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-xs font-medium shadow-xs transition disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" /> Start Belt
+            </button>
+            <button
+              disabled={cmdBusy}
+              onClick={() => onCmd('stop')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 text-xs font-medium shadow-xs transition disabled:opacity-50"
+            >
+              <Square className="h-3.5 w-3.5" /> Stop Belt
+            </button>
+            <button
+              disabled={cmdBusy}
+              onClick={() => onCmd('reset_counts')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2 text-xs font-medium transition disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> New Shift Reset
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Virtual Conveyor Machine Twin */}
+      <ConveyorTwin station={station} latestParcel={latest} meanDecisionMs={kpis.mean_decision_ms} />
+
+      {/* Crisp KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <div className="text-xs font-medium text-slate-500">Parcels Processed</div>
+          <div className="font-mono-num text-2xl font-bold text-slate-900 mt-1">{kpis.parcels_today}</div>
+          <div className="text-[11px] text-slate-400 mt-1">QR {kpis.qr_count} • Tesseract OCR {kpis.ocr_count}</div>
+        </div>
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <div className="text-xs font-medium text-slate-500">Sorting Accuracy</div>
+          <div className="font-mono-num text-2xl font-bold text-emerald-600 mt-1">{kpis.sorted_correctly_pct}%</div>
+          <div className="text-[11px] text-slate-400 mt-1">Confirmed on target sensor</div>
+        </div>
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <div className="text-xs font-medium text-slate-500">Open Exceptions</div>
+          <div className={`font-mono-num text-2xl font-bold mt-1 ${kpis.open_exceptions > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
+            {kpis.open_exceptions}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">Rolling rate {kpis.exception_rate_pct}%</div>
+        </div>
+        <div className="rounded-2xl bg-white border border-slate-200 p-4">
+          <div className="text-xs font-medium text-slate-500">Active Alerts</div>
+          <div className={`font-mono-num text-2xl font-bold mt-1 ${open_alerts.length > 0 ? 'text-amber-600' : 'text-slate-900'}`}>
+            {open_alerts.length}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">Avg decision {kpis.mean_decision_ms} ms</div>
+        </div>
+      </div>
+
+      {/* 4 Crate Cards with Proactive 80% Near-Full Warning & Optimistic Empty */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {orderedBins.map((b) => {
+          const meta = CRATE_META[b.bin] || { title: `Crate ${b.bin}`, subtitle: '', accent: 'bg-slate-600' };
+          const pct = Math.min(100, Math.round((b.count / Math.max(b.capacity, 1)) * 100));
+          const nearFull = pct >= 80 && pct < 100;
+          const isFull = pct >= 100;
+
+          return (
+            <div
+              key={b.bin}
+              className={`rounded-2xl bg-white border p-4 transition ${
+                isFull ? 'border-rose-300 ring-2 ring-rose-100' : nearFull ? 'border-amber-300 ring-2 ring-amber-100' : 'border-slate-200'
+              }`}
+            >
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <div className="text-xs font-semibold text-slate-900">{meta.title}</div>
+                  <div className="text-[11px] text-slate-400">{meta.subtitle}</div>
+                </div>
+                <span className="font-mono-num text-xs font-semibold text-slate-700">
+                  {b.count}/{b.capacity}
+                </span>
+              </div>
+
+              <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden mb-3">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${isFull ? 'bg-rose-500' : nearFull ? 'bg-amber-500' : meta.accent}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                {isFull ? (
+                  <span className="text-[11px] font-semibold text-rose-600">FULL — Swap Crate</span>
+                ) : nearFull ? (
+                  <span className="text-[11px] font-semibold text-amber-600">Almost Full ({pct}%)</span>
+                ) : (
+                  <span className="text-[11px] text-slate-400">{pct}% capacity</span>
+                )}
+                <button
+                  onClick={() => onEmptyBin(b.bin)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 hover:bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition"
+                >
+                  <Trash2 className="h-3 w-3" /> Empty
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Live Label Spotlight + Clean Feed */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Live Label Vision Spotlight */}
+        <div className="lg:col-span-5 rounded-2xl bg-white border border-slate-200 p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <ScanLine className="h-4 w-4 text-amber-500" /> Live Label Spotlight
+              </div>
+              {latest && (
+                <button
+                  onClick={() => onInspect(latest)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  <Eye className="h-3.5 w-3.5" /> Inspect
+                </button>
+              )}
+            </div>
+
+            {latest ? (
+              <div className="space-y-3">
+                <div
+                  onClick={() => onInspect(latest)}
+                  className="cursor-pointer rounded-xl overflow-hidden border border-slate-200 bg-slate-100 aspect-[16/10] flex items-center justify-center group"
+                >
+                  {latest.image_url ? (
+                    <img
+                      src={latest.image_url}
+                      alt="Latest parcel"
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition"
+                    />
+                  ) : (
+                    <span className="text-xs text-slate-400">Waiting for next camera frame...</span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                    <div className="text-slate-400">Read Via</div>
+                    <div className="font-semibold text-slate-900 uppercase mt-0.5">{latest.vision_method || 'pending'}</div>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                    <div className="text-slate-400">PIN</div>
+                    <div className="font-mono-num font-semibold text-slate-900 mt-0.5">{latest.pin || '—'}</div>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                    <div className="text-slate-400">Routed</div>
+                    <div className={`font-semibold mt-0.5 ${latest.decided_bin === 'X' ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      Crate {latest.decided_bin || '—'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700">
+                  {latest.matched_rule || `Reason: ${latest.reason_code || 'Processing'}`}
+                </div>
+              </div>
+            ) : (
+              <div className="h-52 rounded-xl border border-dashed border-slate-200 flex items-center justify-center text-xs text-slate-400">
+                Start the simulator (`py run.py`) to inspect live parcel labels
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Clean Recent Activity Feed */}
+        <div className="lg:col-span-7 rounded-2xl bg-white border border-slate-200 p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold text-slate-900">Recent Sortation Decisions</h3>
+            <span className="text-xs text-slate-400">Click any row to inspect photo & OCR</span>
+          </div>
+
+          <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+            {recent_parcels.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-400">No parcels in current shift yet.</div>
+            ) : (
+              recent_parcels.slice(0, 12).map((p) => {
+                const isExc = p.decided_bin === 'X';
+                return (
+                  <button
+                    key={p.event_id}
+                    onClick={() => onInspect(p)}
+                    className="w-full py-2.5 px-2 hover:bg-slate-50 rounded-xl flex items-center justify-between gap-3 text-left transition"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                          isExc ? 'bg-rose-50 text-rose-600' : p.decided_bin === 'M' ? 'bg-violet-50 text-violet-600' : 'bg-emerald-50 text-emerald-600'
+                        }`}
+                      >
+                        {p.decided_bin || '—'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 truncate font-mono-num">
+                          {p.awb || 'Unidentified'} • PIN {p.pin || '—'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {(p.vision_method || 'pending').toUpperCase()} {p.ocr_confidence ? `(${Math.round(p.ocr_confidence * 100)}%)` : ''} • {p.reason_code || 'Processing'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono-num text-[11px] text-slate-400">
+                        {p.decision_ms ? `${p.decision_ms} ms` : ''}
+                      </span>
+                      {isExc ? (
+                        <AlertTriangle className="h-4 w-4 text-rose-500" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
