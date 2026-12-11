@@ -25,7 +25,8 @@ export function CratesView({ bins, onEmptyBin }: Props) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {ordered.map((b) => {
-          const pct = Math.min(100, Math.round((b.count / Math.max(b.capacity, 1)) * 100));
+          const cap = b.capacity || 25;
+          const pct = Math.min(100, Math.round((b.count / cap) * 100));
           const info = LABELS[b.bin] || { name: `Crate ${b.bin}`, zone: '' };
           return (
             <div key={b.bin} className="rounded-2xl bg-white border border-slate-200 p-5 space-y-3">
@@ -35,7 +36,7 @@ export function CratesView({ bins, onEmptyBin }: Props) {
                   <p className="text-xs text-slate-500 mt-0.5">{info.zone}</p>
                 </div>
                 <span className="font-mono-num text-sm font-bold text-slate-900">
-                  {b.count}/{b.capacity}
+                  {b.count}/{cap}
                 </span>
               </div>
 

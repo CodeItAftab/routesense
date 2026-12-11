@@ -175,7 +175,8 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {orderedBins.map((b) => {
           const meta = CRATE_META[b.bin] || { title: `Crate ${b.bin}`, subtitle: '', accent: 'bg-slate-600' };
-          const pct = Math.min(100, Math.round((b.count / Math.max(b.capacity, 1)) * 100));
+          const cap = b.capacity || 25;
+          const pct = Math.min(100, Math.round((b.count / cap) * 100));
           const nearFull = pct >= 80 && pct < 100;
           const isFull = pct >= 100;
 
@@ -192,7 +193,7 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
                   <div className="text-[11px] text-slate-400">{meta.subtitle}</div>
                 </div>
                 <span className="font-mono-num text-xs font-semibold text-slate-700">
-                  {b.count}/{b.capacity}
+                  {b.count}/{cap}
                 </span>
               </div>
 

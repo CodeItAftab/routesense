@@ -93,12 +93,29 @@ export function App() {
     ws.onopen = () => setWsConnected(true);
     ws.onclose = () => setWsConnected(false);
     ws.onerror = () => setWsConnected(false);
-    ws.onmessage = () => {
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg?.type === 'parcel_photo' && msg?.data?.event_id && msg?.data?.image_url) {
+          setSummary((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  recent_parcels: prev.recent_parcels.map((p) =>
+                    p.event_id === msg.data.event_id ? { ...p, image_url: msg.data.image_url } : p
+                  ),
+                }
+              : prev
+          );
+        }
+      } catch {
+        // ignore non-JSON WS frames
+      }
       if (throttle) return;
       throttle = setTimeout(() => {
         throttle = null;
         refreshAll();
-      }, 900);
+      }, 650);
     };
     return () => {
       if (throttle) clearTimeout(throttle);
