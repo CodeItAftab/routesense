@@ -108,17 +108,25 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
 
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
-                  <div className="text-[11px] text-slate-400">Vision</div>
-                  <div className="font-semibold text-slate-900 uppercase">{latest.vision_method || 'pending'}</div>
+                  <div className="text-[11px] text-slate-400">Used Engine</div>
+                  <div className="font-semibold text-slate-900">
+                    {latest.vision_method === 'qr'
+                      ? 'zxing-cpp (QR)'
+                      : latest.vision_method === 'ocr'
+                        ? 'RapidOCR (Text)'
+                        : 'Scanning...'}
+                  </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
-                  <div className="text-[11px] text-slate-400">PIN</div>
-                  <div className="font-mono-num font-semibold text-slate-900">{latest.pin || '—'}</div>
+                  <div className="text-[11px] text-slate-400">Got (AWB / PIN)</div>
+                  <div className="font-mono-num font-semibold text-slate-900 truncate">
+                    {latest.pin || '—'} {latest.awb ? `• ${latest.awb.slice(-4)}` : ''}
+                  </div>
                 </div>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
-                  <div className="text-[11px] text-slate-400">Crate</div>
+                  <div className="text-[11px] text-slate-400">Result</div>
                   <div className={`font-semibold ${latest.decided_bin === 'X' ? 'text-rose-600' : 'text-emerald-600'}`}>
-                    Crate {latest.decided_bin || '—'}
+                    Crate {latest.decided_bin || '—'} ({latest.reason_code || '...'})
                   </div>
                 </div>
               </div>
@@ -158,15 +166,15 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
           <div className="text-[11px] text-slate-400 mt-1">Avg {kpis.mean_decision_ms} ms</div>
         </div>
         <div className="col-span-2 lg:col-span-1 rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between">
-          <div className="text-xs font-medium text-slate-500">Vision Split</div>
+          <div className="text-xs font-medium text-slate-500">Used & Extracted</div>
           <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex my-2">
-            <div className="bg-emerald-500" style={{ width: `${qrPct}%` }} title={`QR ${qrPct}%`} />
-            <div className="bg-sky-500" style={{ width: `${ocrPct}%` }} title={`OCR ${ocrPct}%`} />
-            <div className="bg-rose-400" style={{ width: `${excPct}%` }} title={`Other ${excPct}%`} />
+            <div className="bg-emerald-500" style={{ width: `${qrPct}%` }} title={`QR ${kpis.qr_count}`} />
+            <div className="bg-sky-500" style={{ width: `${ocrPct}%` }} title={`RapidOCR ${kpis.ocr_count}`} />
+            <div className="bg-rose-400" style={{ width: `${excPct}%` }} title={`Failed ${excPct}%`} />
           </div>
-          <div className="flex justify-between text-[11px] text-slate-500 font-mono-num">
-            <span>QR {qrPct}%</span>
-            <span>OCR {ocrPct}%</span>
+          <div className="flex justify-between text-[11px] text-slate-600 font-mono-num">
+            <span>QR: {kpis.qr_count}</span>
+            <span>OCR: {kpis.ocr_count}</span>
           </div>
         </div>
       </div>

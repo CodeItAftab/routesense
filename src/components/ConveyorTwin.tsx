@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Activity, Cpu, Gauge, Wifi } from 'lucide-react';
 import type { ParcelRecord, StationState } from '../types';
 
@@ -15,9 +15,38 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
   const beltDuration = running ? `${Math.max(0.35, 0.16 / Math.max(speedMps, 0.04)).toFixed(2)}s` : '0s';
 
   const distances = station.bin_distances_m || { IR1: 0, CAMERA: 0.3, A: 1.2, B: 2.2, M: 3.2, X: 4.0 };
-  const targetBin = latestParcel?.decided_bin || 'A';
+  const targetBin = latestParcel?.decided_bin;
   const targetX: Record<string, number> = { A: 300, B: 480, M: 660, X: 820 };
-  const parcelX = latestParcel ? targetX[targetBin] ?? 300 : 140;
+
+  // Animate each new parcel: IR1 (64) -> Camera (155) -> Decided Crate (300/480/660/820)
+  const [parcelX, setParcelX] = useState<number>(64);
+  const [instantReset, setInstantReset] = useState(false);
+
+  useEffect(() => {
+    if (!latestParcel?.event_id) return;
+    setInstantReset(true);
+    setParcelX(64);
+    const t1 = setTimeout(() => {
+      setInstantReset(false);
+      setParcelX(155);
+    }, 60);
+    const t2 = setTimeout(() => {
+      if (targetBin && targetX[targetBin]) {
+        setParcelX(targetX[targetBin]);
+      }
+    }, 520);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [latestParcel?.event_id]);
+
+  useEffect(() => {
+    if (targetBin && targetX[targetBin]) {
+      const t = setTimeout(() => setParcelX(targetX[targetBin]), 120);
+      return () => clearTimeout(t);
+    }
+  }, [targetBin]);
 
   const ir = station.ir || {};
   const sensorActive = (key: string, binMatch?: string) =>
@@ -69,7 +98,6 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
       {/* Animated SVG Conveyor Diagram with All 4 IR Sensors */}
       <div className="w-full overflow-x-auto">
         <svg viewBox="0 0 920 185" className="w-full min-w-[600px] h-44">
-          {/* Conveyor Bed */}
           <rect x="28" y="64" width="844" height="32" rx="16" fill="#1e293b" stroke="#334155" strokeWidth="2" />
           <line
             x1="46"
@@ -90,11 +118,11 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
             <text x="0" y="23" fontSize="8.5" fill="#cbd5e1" textAnchor="middle">
               {latestParcel?.vision_method ? latestParcel.vision_method.toUpperCase() : 'QR + OCR'}
             </text>
-            <polygon points="-14,30 14,30 24,54 -24,54" fill="rgba(251,191,36,0.14)" />
+            <polygon points="-14,30 14,30 24,54 -24,54" fill={parcelX === 155 ? 'rgba(251,191,36,0.32)' : 'rgba(251,191,36,0.12)'} />
             <text x="0" y="102" fontSize="9.5" fill="#94a3b8" textAnchor="middle">{distances.CAMERA}m</text>
           </g>
 
-          {/* All 4 Physical IR Sensors along the Belt */}
+          {/* All 4 Physical IR Sensors */}
           {[
             { id: 'IR1', label: 'IR1 Entry', x: 64, active: running || sensorActive('ir1') },
             { id: 'IR4A', label: 'IR4A', x: 300, active: sensorActive('ir4a', 'A') },
@@ -109,9 +137,12 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
             </g>
           ))}
 
-          {/* Active Moving Parcel Box */}
+          {/* Active Moving Parcel Box: IR1 -> Camera -> Crate */}
           {latestParcel && (
-            <g transform={`translate(${parcelX}, 54)`} style={{ transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+            <g
+              transform={`translate(${parcelX}, 54)`}
+              style={{ transition: instantReset ? 'none' : 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+            >
               <rect x="-18" y="0" width="36" height="26" rx="5" fill="#d97706" stroke="#fde68a" strokeWidth="1.5" />
               <text x="0" y="16" fontSize="10" fill="#fff" textAnchor="middle" fontWeight="700">
                 {latestParcel.pin ? latestParcel.pin.slice(-3) : 'PKG'}
@@ -119,7 +150,7 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
             </g>
           )}
 
-          {/* 4 Physical Crates Spaced by Bin Separation Distance */}
+          {/* 4 Physical Crates */}
           {[
             { id: 'A', label: 'Zone A', x: 300, dist: distances.A, color: '#10b981' },
             { id: 'B', label: 'Zone B', x: 480, dist: distances.B, color: '#3b82f6' },
