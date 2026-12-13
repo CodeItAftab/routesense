@@ -81,6 +81,7 @@ export interface SummaryResponse {
     ocr_count: number;
   };
   recent_parcels: ParcelRecord[];
+  open_exceptions_list?: ParcelRecord[];
   open_alerts: AlertRecord[];
 }
 

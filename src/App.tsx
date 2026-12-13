@@ -48,15 +48,21 @@ export function App() {
     try {
       const sumRes = await api.getSummary(session.idToken, stationId);
       setSummary(sumRes);
+      if (sumRes.open_exceptions_list) {
+        setExceptions(sumRes.open_exceptions_list);
+      }
+      if (tab === 'alerts') {
+        const alRes = await api.getAlerts(session.idToken, stationId);
+        setAlerts(alRes.items);
+      } else {
+        setAlerts(sumRes.open_alerts);
+      }
       if (tab === 'parcels' || tab === 'reports') {
         const parRes = await api.getParcels(session.idToken, stationId);
         setParcels(parRes.items);
       } else if (tab === 'exceptions') {
         const excRes = await api.getExceptions(session.idToken, stationId);
         setExceptions(excRes.items);
-      } else if (tab === 'alerts') {
-        const alRes = await api.getAlerts(session.idToken, stationId);
-        setAlerts(alRes.items);
       }
       failCountRef.current = 0;
       setError(null);
