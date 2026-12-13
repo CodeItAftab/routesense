@@ -32,9 +32,35 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
   const qrPct = Math.round((kpis.qr_count / totalVision) * 100);
   const ocrPct = Math.round((kpis.ocr_count / totalVision) * 100);
   const excPct = Math.max(0, 100 - qrPct - ocrPct);
+  const fullAlerts = open_alerts.filter((a) => a.code === 'BIN_FULL');
 
   return (
     <div className="space-y-5">
+      {fullAlerts.map((a) => {
+        const binCode = a.part.replace('bin_', '').toUpperCase();
+        return (
+          <div
+            key={a.alert_key}
+            className="rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+          >
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 animate-pulse" />
+              <div>
+                <div className="text-sm font-semibold text-rose-900">
+                  Belt Paused — Crate {binCode} Full ({a.message})
+                </div>
+                <div className="text-xs text-rose-700">Replace/empty Crate {binCode} to clear this alert and resume the belt.</div>
+              </div>
+            </div>
+            <button
+              onClick={() => onEmptyBin(binCode)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-xs font-semibold transition"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Empty Crate {binCode} & Resume Belt
+            </button>
+          </div>
+        );
+      })}
       {/* Header + Manager Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
