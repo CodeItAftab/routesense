@@ -145,7 +145,7 @@ export function ConveyorTwin({ station, latestParcel, meanDecisionMs }: Props) {
             >
               <rect x="-18" y="0" width="36" height="26" rx="5" fill="#d97706" stroke="#fde68a" strokeWidth="1.5" />
               <text x="0" y="16" fontSize="10" fill="#fff" textAnchor="middle" fontWeight="700">
-                {latestParcel.pin ? latestParcel.pin.slice(-3) : 'PKG'}
+                PKG
               </text>
             </g>
           )}

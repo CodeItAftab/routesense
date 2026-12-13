@@ -140,16 +140,11 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
       </div>
 
       {/* KPI Strip + Graphical Vision Split Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Parcels Processed</div>
           <div className="font-mono-num text-2xl font-bold text-slate-900 mt-1">{kpis.parcels_today}</div>
           <div className="text-[11px] text-slate-400 mt-1">Current shift</div>
-        </div>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
-          <div className="text-xs font-medium text-slate-500">Sorted Cleanly</div>
-          <div className="font-mono-num text-2xl font-bold text-emerald-600 mt-1">{kpis.sorted_correctly_pct}%</div>
-          <div className="text-[11px] text-slate-400 mt-1">Routed to Crate A, B, or M</div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Open Exceptions</div>
@@ -165,7 +160,7 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
           </div>
           <div className="text-[11px] text-slate-400 mt-1">Avg {kpis.mean_decision_ms} ms</div>
         </div>
-        <div className="col-span-2 lg:col-span-1 rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-col justify-between">
           <div className="text-xs font-medium text-slate-500">Used & Extracted</div>
           <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex my-2">
             <div className="bg-emerald-500" style={{ width: `${qrPct}%` }} title={`QR ${kpis.qr_count}`} />
