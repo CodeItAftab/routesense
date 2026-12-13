@@ -147,9 +147,9 @@ export function OverviewView({ summary, role, onCmd, onEmptyBin, onInspect, cmdB
           <div className="text-[11px] text-slate-400 mt-1">Current shift</div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
-          <div className="text-xs font-medium text-slate-500">Sorting Accuracy</div>
+          <div className="text-xs font-medium text-slate-500">Sorted Cleanly</div>
           <div className="font-mono-num text-2xl font-bold text-emerald-600 mt-1">{kpis.sorted_correctly_pct}%</div>
-          <div className="text-[11px] text-slate-400 mt-1">Sensor confirmed</div>
+          <div className="text-[11px] text-slate-400 mt-1">Routed to Crate A, B, or M</div>
         </div>
         <div className="rounded-2xl bg-white border border-slate-200 p-4">
           <div className="text-xs font-medium text-slate-500">Open Exceptions</div>
